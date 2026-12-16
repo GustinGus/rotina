@@ -287,7 +287,9 @@ fieldset.ro form,fieldset.ro .x,fieldset.ro #clearEx{display:none}
 @keyframes hop{30%{transform:translateY(-16px) rotate(-3deg)}60%{transform:translateY(0)}80%{transform:translateY(-5px)}}
 @media (hover:hover){.char:hover{transform:scale(1.05)}}
 .bmin{border:2px solid var(--deep);background:#fff;border-radius:999px;font:700 12px 'Pixelify Sans';padding:2px 10px;min-height:30px;color:var(--deep)}
-.buddy.min .say,.buddy.min .duo{display:none}
+.buddy.min .say,.buddy.min .duo,.buddy.min #blang{display:none}
+.bbtns{display:flex;gap:6px}
+.say .tr{display:block;font:600 12.5px/1.3 Nunito;color:#4D7477;margin-top:4px}
 @media (max-width:620px){.char img{height:96px}.say{font-size:14px}.mascot img{height:180px}}
 .avgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .avopt img{height:200px;width:auto}
@@ -544,7 +546,7 @@ table{font-size:13px}.bars div.r{grid-template-columns:5.5em minmax(0,1fr) 5em}.
       <button class="btn pink" id="lvOk">eba!</button></div></div>
 </div>
 
-<div class="buddy" id="buddy" aria-live="polite"><button class="bmin" id="bmin">esconder</button><div class="say" id="say" hidden></div><div class="duo" id="duo"></div></div>
+<div class="buddy" id="buddy" aria-live="polite"><div class="bbtns"><button class="bmin" id="blang" aria-label="Escolher idiomas que o personagem ensina">🌎 idiomas</button><button class="bmin" id="bmin">esconder</button></div><div class="say" id="say" hidden></div><div class="duo" id="duo"></div></div>
 <div class="cloudwarn hide" id="cloudWarn" role="alert"><b>⚠ Sem nuvem:</b> <span id="cloudWarnT">não consegui conectar na nuvem, então o que fizer aqui pode sumir ao fechar. Confere a internet e recarrega.</span> <button class="btn sm" id="cloudWarnX">ok</button></div>
 <footer class="task">
   <button class="start" id="startBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff" stroke="#B34477" stroke-width="1.2"><ellipse cx="12" cy="6" rx="4" ry="5"/><ellipse cx="18" cy="11" rx="5" ry="4"/><ellipse cx="15" cy="18" rx="4" ry="5" transform="rotate(30 15 18)"/><ellipse cx="8" cy="18" rx="4" ry="5" transform="rotate(-30 8 18)"/><ellipse cx="6" cy="11" rx="5" ry="4"/></g><circle cx="12" cy="12" r="2.5" fill="#FFD38A"/></svg>iniciar</button>
@@ -1028,26 +1030,163 @@ function paintDuo(){
  $('#buddy').classList.toggle('hide',!chars.length);
  $('#duo').innerHTML=chars.map(([k,pr])=>`<button class="char" data-char="${k}" aria-label="Falar com ${esc(pr.name)}">${avImg(pr)}</button>`).join('');
 }
-function say(who,text,ans){
+function say(who,text,ans,sub){
  const pr=who==='pt'?(partner()||{}).profile:S.profile;if(!pr)return;
  paintDuo();const el=$('#say'),btn=document.querySelector(`.char[data-char="${who}"]`);
  if(btn){btn.classList.remove('talk');void btn.offsetWidth;btn.classList.add('talk');const r=btn.getBoundingClientRect(),br=$('#buddy').getBoundingClientRect();el.style.setProperty('--tail',Math.max(16,br.right-r.right+r.width/2-9)+'px')}
  el.hidden=false;el.style.animation='none';void el.offsetWidth;el.style.animation='';
- el.innerHTML=`<b>${esc(pr.name)}</b>${esc(text)}`+(ans?`<div class="row">${ans.map(([l],i)=>`<button class="btn ${i?'ghost':'pink'}" data-ans="${i}">${esc(l)}</button>`).join('')}</div>`:'');
+ el.innerHTML=`<b>${esc(pr.name)}</b>${esc(text)}`+(sub?`<small class="tr">${esc(sub)}</small>`:'')+(ans?`<div class="row">${ans.map(([l],i)=>`<button class="btn ${i?'ghost':'pink'}" data-ans="${i}">${esc(l)}</button>`).join('')}</div>`:'');
  asking=!!ans;say.ans=ans;
- clearTimeout(sayT);if(!ans)sayT=setTimeout(()=>{if(!asking)$('#say').hidden=true},9000);
+ clearTimeout(sayT);if(!ans)sayT=setTimeout(()=>{if(!asking)$('#say').hidden=true},sub?13000:9000);
 }
 function chatter(force){
  if(!S.profile||(asking&&!force)||$('#buddy').classList.contains('min'))return;
  const r=Math.random(),ctx=contextLines();
+ if(langs().length){/* com idiomas ligados: dicas, frases e perguntas em 3 idiomas, palavras e quizzes */
+  if(r<.15)return say('me',pick(TIPS));
+  if(r<.3)return motivML();
+  if(r<.45)return askML(pick(questions()));
+  if(r<.56&&teachWord())return;
+  if(r<.67&&quizWord())return;
+ }else{
  if(r<.25)return say('me',pick(TIPS));
  if(r<.45)return say('me',pick(MOTIV));
- if(r<.65){const q=pick(questions());return say('me',q.q,q.a)}
+ if(r<.65){const q=pick(questions());return say('me',q.q,q.a)}}
  if(ctx.length){let i=Math.floor(Math.random()*ctx.length);if(i===lastIdx)i=(i+1)%ctx.length;lastIdx=i;const [w,t]=ctx[i];
   if(w==='duo'){say(t[0][0],t[0][1]);setTimeout(()=>say(t[1][0],t[1][1]),3200)}else say(w,t);return}
  say('me',pick(MOTIV));
 }
 setInterval(()=>chatter(false),26000);
+/* ---------- idiomas: o mascote ensina inglês e espanhol (sem XP) ---------- */
+/* [português, inglês, espanhol, exemplo pt, exemplo en, exemplo es] */
+const WORDS=[
+['a onda','wave','la ola','Olha essa onda!','Look at that wave!','¡Mira esa ola!'],
+['a praia','beach','la playa','Vamos à praia amanhã?','Shall we go to the beach tomorrow?','¿Vamos a la playa mañana?'],
+['o mar','sea','el mar','O mar está calmo hoje.','The sea is calm today.','El mar está tranquilo hoy.'],
+['a areia','sand','la arena','Tem areia no meu pé.','There\'s sand on my foot.','Tengo arena en el pie.'],
+['o sol','sun','el sol','O sol está forte.','The sun is strong.','El sol está fuerte.'],
+['a tartaruga','turtle','la tortuga','A tartaruga nada devagar.','The turtle swims slowly.','La tortuga nada despacio.'],
+['o golfinho','dolphin','el delfín','Vi um golfinho pulando!','I saw a dolphin jumping!','¡Vi un delfín saltando!'],
+['a gaivota','seagull','la gaviota','A gaivota roubou meu lanche.','The seagull stole my snack.','La gaviota me robó la merienda.'],
+['a concha','seashell','la concha','Achei uma concha linda.','I found a beautiful seashell.','Encontré una concha preciosa.'],
+['a prancha de surfe','surfboard','la tabla de surf','Minha prancha é rosa.','My surfboard is pink.','Mi tabla de surf es rosa.'],
+['o protetor solar','sunscreen','el protector solar','Passa protetor solar!','Put on sunscreen!','¡Ponte protector solar!'],
+['a água','water','el agua','Bebe um copo de água.','Drink a glass of water.','Bebe un vaso de agua.'],
+['o café da manhã','breakfast','el desayuno','O café da manhã está pronto.','Breakfast is ready.','El desayuno está listo.'],
+['o almoço','lunch','el almuerzo','Vamos almoçar juntos?','Shall we have lunch together?','¿Almorzamos juntos?'],
+['o jantar','dinner','la cena','O jantar foi uma delícia.','Dinner was delicious.','La cena estuvo deliciosa.'],
+['a fruta','fruit','la fruta','Comi uma fruta de lanche.','I had some fruit as a snack.','Comí una fruta de merienda.'],
+['o morango','strawberry','la fresa','Amo morango com chocolate.','I love strawberries with chocolate.','Me encantan las fresas con chocolate.'],
+['o abacaxi','pineapple','la piña','Suco de abacaxi gelado!','Cold pineapple juice!','¡Jugo de piña frío!'],
+['o sorvete','ice cream','el helado','Bora tomar um sorvete?','Want to get some ice cream?','¿Vamos por un helado?'],
+['o pão','bread','el pan','O pão está quentinho.','The bread is warm.','El pan está calentito.'],
+['o queijo','cheese','el queso','Pão com queijo, por favor.','Bread with cheese, please.','Pan con queso, por favor.'],
+['o frango','chicken','el pollo','Hoje tem frango no almoço.','There\'s chicken for lunch today.','Hoy hay pollo para almorzar.'],
+['a cozinha','kitchen','la cocina','Estou na cozinha.','I\'m in the kitchen.','Estoy en la cocina.'],
+['a fome','hunger','el hambre','Estou com fome!','I\'m hungry!','¡Tengo hambre!'],
+['o hábito','habit','el hábito','Um hábito novo por vez.','One new habit at a time.','Un hábito nuevo a la vez.'],
+['a meta','goal','la meta','Minha meta é ler mais.','My goal is to read more.','Mi meta es leer más.'],
+['o sonho','dream','el sueño','Nunca desista do seu sonho.','Never give up on your dream.','Nunca renuncies a tu sueño.'],
+['a semana','week','la semana','Que semana boa!','What a good week!','¡Qué buena semana!'],
+['hoje','today','hoy','Hoje é um bom dia.','Today is a good day.','Hoy es un buen día.'],
+['amanhã','tomorrow','mañana','Amanhã eu continuo.','I\'ll keep going tomorrow.','Mañana sigo.'],
+['ontem','yesterday','ayer','Ontem eu dormi cedo.','Yesterday I went to bed early.','Ayer me acosté temprano.'],
+['acordar','to wake up','despertarse','Acordei às sete.','I woke up at seven.','Me desperté a las siete.'],
+['dormir','to sleep','dormir','Preciso dormir mais.','I need to sleep more.','Necesito dormir más.'],
+['descansar','to rest','descansar','Descansar também é produtivo.','Resting is productive too.','Descansar también es productivo.'],
+['estudar','to study','estudiar','Vou estudar 25 minutos.','I\'m going to study for 25 minutes.','Voy a estudiar 25 minutos.'],
+['trabalhar','to work','trabajar','Hoje vou trabalhar de casa.','Today I\'ll work from home.','Hoy voy a trabajar desde casa.'],
+['ler','to read','leer','Gosto de ler antes de dormir.','I like to read before bed.','Me gusta leer antes de dormir.'],
+['escrever','to write','escribir','Vou escrever no diário.','I\'m going to write in my journal.','Voy a escribir en mi diario.'],
+['caminhar','to walk','caminar','Vamos caminhar na praia.','Let\'s walk on the beach.','Vamos a caminar por la playa.'],
+['correr','to run','correr','Corri 3 quilômetros hoje.','I ran 3 kilometers today.','Hoy corrí 3 kilómetros.'],
+['nadar','to swim','nadar','Bora nadar no mar?','Want to swim in the sea?','¿Vamos a nadar en el mar?'],
+['cozinhar','to cook','cocinar','Hoje eu cozinho pra você.','Today I\'ll cook for you.','Hoy cocino para ti.'],
+['limpar','to clean','limpiar','Vou limpar o quarto.','I\'m going to clean the room.','Voy a limpiar el cuarto.'],
+['a cama','bed','la cama','Arrumei a cama!','I made the bed!','¡Tendí la cama!'],
+['feliz','happy','feliz','Estou muito feliz hoje.','I\'m very happy today.','Estoy muy feliz hoy.'],
+['cansado(a)','tired','cansado(a)','Estou cansado(a) hoje.','I\'m tired today.','Estoy cansado(a) hoy.'],
+['animado(a)','excited','emocionado(a)','Estou animado(a) pra viagem!','I\'m excited about the trip!','¡Estoy emocionado(a) por el viaje!'],
+['calmo(a)','calm','tranquilo(a)','Fica calmo(a), vai dar certo.','Stay calm, it\'ll work out.','Tranquilo(a), todo saldrá bien.'],
+['orgulhoso(a)','proud','orgulloso(a)','Estou orgulhoso(a) de você.','I\'m proud of you.','Estoy orgulloso(a) de ti.'],
+['grato(a)','grateful','agradecido(a)','Sou grato(a) por hoje.','I\'m grateful for today.','Estoy agradecido(a) por hoy.'],
+['preocupado(a)','worried','preocupado(a)','Não fica preocupado(a).','Don\'t be worried.','No te preocupes.'],
+['entediado(a)','bored','aburrido(a)','Estou entediado(a).','I\'m bored.','Estoy aburrido(a).'],
+['sentir saudade','to miss','extrañar','Sinto saudade de você.','I miss you.','Te extraño.'],
+['o amor','love','el amor','Você é meu amor.','You\'re my love.','Eres mi amor.'],
+['o beijo','kiss','el beso','Um beijo pra você!','A kiss for you!','¡Un beso para ti!'],
+['o abraço','hug','el abrazo','Preciso de um abraço.','I need a hug.','Necesito un abrazo.'],
+['o encontro','date','la cita','Hoje é dia de encontro!','Today is date night!','¡Hoy tenemos una cita!'],
+['juntos','together','juntos','Somos melhores juntos.','We\'re better together.','Somos mejores juntos.'],
+['a namorada','girlfriend','la novia','Ela é minha namorada.','She\'s my girlfriend.','Ella es mi novia.'],
+['o namorado','boyfriend','el novio','Ele é meu namorado.','He\'s my boyfriend.','Él es mi novio.'],
+['a viagem','trip','el viaje','Nossa próxima viagem vai ser incrível.','Our next trip will be amazing.','Nuestro próximo viaje será increíble.'],
+['a casa','home','la casa','Cheguei em casa!','I\'m home!','¡Llegué a casa!'],
+['o filme','movie','la película','Que filme a gente vê hoje?','What movie should we watch tonight?','¿Qué película vemos hoy?'],
+['a série','TV show','la serie','Mais um episódio da série?','One more episode of the show?','¿Otro episodio de la serie?'],
+['o livro','book','el libro','Esse livro é ótimo.','This book is great.','Este libro es genial.'],
+['a música','song','la canción','Essa música me lembra você.','This song reminds me of you.','Esta canción me recuerda a ti.'],
+['o dinheiro','money','el dinero','Vou guardar dinheiro.','I\'m going to save money.','Voy a ahorrar dinero.'],
+['economizar','to save money','ahorrar','Economizei 50 reais!','I saved 50 reais!','¡Ahorré 50 reales!'],
+['a conta','bill','la cuenta','A conta, por favor.','The bill, please.','La cuenta, por favor.'],
+['o tempo (clima)','weather','el clima','Como está o tempo?','How\'s the weather?','¿Qué tal el clima?'],
+['a chuva','rain','la lluvia','Vai chover hoje.','It\'s going to rain today.','Va a llover hoy.'],
+['a nuvem','cloud','la nube','Olha aquela nuvem!','Look at that cloud!','¡Mira esa nube!'],
+['a estrela','star','la estrella','O céu está cheio de estrelas.','The sky is full of stars.','El cielo está lleno de estrellas.'],
+['a lua','moon','la luna','A lua está linda hoje.','The moon is beautiful tonight.','La luna está preciosa hoy.'],
+['a flor','flower','la flor','Trouxe uma flor pra você.','I brought you a flower.','Te traje una flor.'],
+['bonito(a)','beautiful','bonito(a)','Que dia bonito!','What a beautiful day!','¡Qué día tan bonito!'],
+['devagar','slowly','despacio','Devagar também chega.','Slowly gets you there too.','Despacio también se llega.'],
+['sempre','always','siempre','Estou sempre aqui.','I\'m always here.','Siempre estoy aquí.'],
+['nunca','never','nunca','Nunca desista.','Never give up.','Nunca te rindas.'],
+['obrigado(a)','thank you','gracias','Obrigado(a) por tudo!','Thank you for everything!','¡Gracias por todo!'],
+['com licença','excuse me','disculpe','Com licença, posso passar?','Excuse me, can I get through?','Disculpe, ¿puedo pasar?'],
+['bom trabalho','good job','buen trabajo','Bom trabalho hoje!','Good job today!','¡Buen trabajo hoy!'],
+['a pausa','break','el descanso','Hora de uma pausa.','Time for a break.','Hora de un descanso.'],
+['o cachorro','dog','el perro','O cachorro quer passear.','The dog wants to go for a walk.','El perro quiere pasear.'],
+['o gato','cat','el gato','O gato dormiu no sofá.','The cat fell asleep on the couch.','El gato se durmió en el sofá.']];
+/* frases motivadoras nos 3 idiomas */
+const MOTIV3=[
+['Um passo de cada vez.','One step at a time.','Paso a paso.'],
+['Você consegue!','You\'ve got this!','¡Tú puedes!'],
+['Constância vence intensidade.','Consistency beats intensity.','La constancia vence a la intensidad.'],
+['Orgulho de você!','So proud of you!','¡Qué orgullo me das!'],
+['Hoje é um ótimo dia pra recomeçar.','Today is a great day to start again.','Hoy es un gran día para empezar de nuevo.'],
+['Devagar também chega.','Slow progress is still progress.','Despacio también se llega.'],
+['Coisas boas estão chegando.','Good things are coming.','Cosas buenas están por venir.'],
+['Respira fundo, você está indo bem.','Take a deep breath, you\'re doing great.','Respira hondo, lo estás haciendo genial.'],
+['Feito é melhor que perfeito.','Done is better than perfect.','Hecho es mejor que perfecto.'],
+['Pequenos passos, grandes ondas.','Small steps, big waves.','Pequeños pasos, grandes olas.'],
+['Confia no seu ritmo.','Trust your own pace.','Confía en tu ritmo.'],
+['Você é mais forte do que imagina.','You\'re stronger than you think.','Eres más fuerte de lo que crees.'],
+['Cada dia conta.','Every day counts.','Cada día cuenta.'],
+['Descansar também faz parte.','Rest is part of the process.','Descansar también es parte del proceso.']];
+/* perguntas do mascote traduzidas (as respostas continuam fazendo a mesma coisa) */
+const QTR={'Já bebeu água hoje?':['Have you had water today?','¿Ya tomaste agua hoy?'],'Como você tá se sentindo agora?':['How are you feeling right now?','¿Cómo te sientes ahora?'],'Bora uma sessão de foco?':['Up for a focus session?','¿Hacemos una sesión de enfoque?'],'Já marcou seus hábitos de hoje?':['Have you checked off your habits today?','¿Ya marcaste tus hábitos de hoy?'],'Quer escrever um pouquinho no diário?':['Want to write a little in your journal?','¿Quieres escribir un poquito en tu diario?']};
+const ATR={'sim!':['yes!','¡sí!'],'ainda não':['not yet','todavía no'],'bora!':['let\'s go!','¡vamos!'],'agora não':['not now','ahora no'],'já!':['done!','¡ya!'],'vou marcar':['I\'ll do it','voy a marcarlos'],'quero':['I want to','quiero'],'depois':['later','después']};
+const FLAG={en:'🇺🇸',es:'🇪🇸'},LNAME={en:'inglês',es:'espanhol'},LI={en:1,es:2};
+const langs=()=>Array.isArray(S.langs)?S.langs.filter(l=>l==='en'||l==='es'):['en','es'];
+const pickLang=()=>{const L=langs();return !L.length||Math.random()<1/(L.length+1)?'pt':pick(L)};
+/* sorteia palavras sem repetir até passar por todas */
+function nextWord(){let d=[];try{d=JSON.parse(localStorage.getItem('rotina.words')||'[]')}catch(e){}
+ if(!Array.isArray(d)||!d.length){d=WORDS.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}}
+ const i=d.shift();try{localStorage.setItem('rotina.words',JSON.stringify(d))}catch(e){}return WORDS[i]||WORDS[0]}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function teachWord(){const L=langs();if(!L.length)return false;const l=pick(L),w=nextWord(),k=LI[l];
+ say('me',`${FLAG[l]} Palavra em ${LNAME[l]}: ${w[k]} = ${w[0]}`,null,`“${w[k+3]}” · ${w[3]}`);return true}
+function quizWord(){const L=langs();if(!L.length)return false;const l=pick(L),w=nextWord(),k=LI[l];
+ const others=shuffle(WORDS.filter(x=>x!==w&&x[k]!==w[k]&&x[0]!==w[0])).slice(0,2);
+ const rev=Math.random()<.5;/* rev: mostra a palavra estrangeira e pergunta o significado */
+ const right=rev?w[0]:w[k],opts=shuffle([w,...others]);
+ const q=rev?`${FLAG[l]} O que significa “${w[k]}”?`:`${FLAG[l]} Como se diz “${w[0]}” em ${LNAME[l]}?`;
+ say('me',q,opts.map(o=>{const lab=rev?o[0]:o[k];return [lab,()=>lab===right?say('me',`${pick(l==='en'?['Nice!','Great job!','You got it!']:['¡Eso!','¡Muy bien!','¡Perfecto!'])} ${w[k]} = ${w[0]} ✔`,null,`“${w[k+3]}” · ${w[3]}`):say('me',`Quase! ${w[k]} = ${w[0]}. Na próxima você acerta.`,null,`“${w[k+3]}” · ${w[3]}`)]}));return true}
+function motivML(){const m=pick(MOTIV3),l=pickLang();if(l==='pt')return say('me',m[0]);say('me',`${FLAG[l]} ${m[LI[l]]}`,null,m[0])}
+function askML(q){const l=pickLang(),t=QTR[q.q];if(l==='pt'||!t)return say('me',q.q,q.a);const i=LI[l]-1;
+ say('me',`${FLAG[l]} ${t[i]}`,q.a.map(([lab,f])=>[ATR[lab]?ATR[lab][i]:lab,f]),q.q)}
+function langMenu(){const cur=langs().join(',');
+ const set=v=>()=>{S.langs=v;save();say('me',v.length?`Combinado! Vou falar e ensinar ${v.map(x=>LNAME[x]).join(' e ')} ${v.map(x=>FLAG[x]).join('')}`:'Ok, volto a falar só português.')};
+ say('me',`Quais idiomas você quer treinar comigo? (agora: ${cur?cur.split(',').map(x=>LNAME[x]).join(' e '):'nenhum'})`,[['inglês e espanhol',set(['en','es'])],['só inglês',set(['en'])],['só espanhol',set(['es'])],['desligar',set([])]])}
+
 
 /* ---------- falas por situação (sem repetir seguidas) ---------- */
 const LINES={
@@ -1411,6 +1550,7 @@ document.addEventListener('click',e=>{
  if(d.share){const n=(S.news||{}).items[+d.share];if(n){putPost({id:uid()+uid(),uid:myId(),type:'notícia',text:n.title+(n.summary?'\n'+n.summary:''),url:safeUrl(n.url),at:Date.now(),likes:[],com:[]});gain(5,1);toast('Notícia compartilhada no mural!');go('mural')}return}
  if(d.ans!==undefined&&say.ans){const f=say.ans[+d.ans][1];asking=false;say.ans=null;f();return}
  if(d.char){if(d.char==='pt'){const c=contextLines().filter(x=>x[0]==='pt');say('pt',c.length?pick(c)[1]:pick(MOTIV))}else{asking=false;chatter(true)}return}
+ if(b.id==='blang'){asking=false;langMenu();return}
  if(b.id==='bmin'){const m=$('#buddy').classList.toggle('min');b.textContent=m?'mostrar personagens':'esconder';return}
  if(d.who){viewing=d.who==='me'?null:d.who;render();window.scrollTo({top:0,behavior:'smooth'});return}
  if(b.id==='hudAva'){if(!viewing)showOnb();return}
