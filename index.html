@@ -899,7 +899,7 @@ function paintStatus(){
  $('#badges').innerHTML=B.map(([n,d,ok])=>`<div class="badge ${ok?'on':'off'}"><i>${ok?IC.star:IC.lock}</i><span><b>${n}</b><br><small>${d}</small></span></div>`).join('');
 }
 
-function greet(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
+function greet(){const h=new Date().getHours();return h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
 const fmtDay=s=>parse(s).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 const MOODS=[
  {id:'radiante',n:'radiante',e:'🤩',c:'#FFD84D',a:'pulse',p:'✨',m:'pop',s:'Radiante! Esse brilho ilumina o mar todo.'},
@@ -1197,7 +1197,7 @@ hoje(){
  const next=S.agenda.filter(a=>a.d===T&&!a.done&&a.t>=hm).sort((a,b)=>a.t.localeCompare(b.t))[0];
  const hd=S.habits.filter(h=>h.days.includes(T)).length;
  const read=S.books.length?Math.round(S.books.reduce((a,b)=>a+b.p/b.tot,0)/S.books.length*100):0;
- return `<div class="hero"><div><small>${esc(fmtDay(T))}</small><h1>${greet()}${S.profile?', '+esc(S.profile.name):''}!</h1>
+ return `<div class="hero"><div><small>${esc(fmtDay(T))}</small><h1><span class="greet">${greet()}</span>${S.profile?', '+esc(S.profile.name):''}!</h1>
   <div class="bubble">${next?`Próximo: <b>${esc(next.x)}</b> às ${esc(next.t)} <span class="tag">hoje</span>`:'Nada mais na agenda de hoje. Aproveita o mar!'}</div></div>
   <div class="mascot">${avImg(S.profile)}${S.profile?'<button type="button" class="btn ghost sm wbtn" id="wardOpen"><span aria-hidden="true">👕</span> guarda-roupa</button>':''}</div></div>
  ${new Date().getDay()===0?weekHTML():''}${missionsHTML()}${duoHTML()}
@@ -1487,6 +1487,8 @@ document.addEventListener('input',e=>{
 });
 
 paintTod();setInterval(paintTod,60000);
+/* saudação acompanha o horário mesmo com o app aberto */
+setInterval(()=>{const g=document.querySelector('.hero .greet');if(g&&g.textContent!==greet())g.textContent=greet()},60000);
 try{localStorage.setItem('rotina.seen',Date.now())}catch(e){}setInterval(()=>{try{localStorage.setItem('rotina.seen',Date.now())}catch(e){}},300000);
 const clk=()=>$('#clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 clk();setInterval(clk,15000);
